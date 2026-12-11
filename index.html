@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>库存统计工具</title>
+<meta name="theme-color" content="#2f6f6a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="库存统计">
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --line:#e6e8ec; --line2:#eef0f3; --txt:#1f2329; --sub:#646a73;
+    --brand:#2f6f6a; --brand-soft:#e7f2f1; --warn:#c8483c; --warn-soft:#fbeceb;
+    --ok:#2e8b57; --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.5;padding-bottom:40px}
+  .wrap{max-width:880px;margin:0 auto;padding:0 12px}
+  body.lock{overflow:hidden}
+
+  header.top{position:sticky;top:0;z-index:30;background:rgba(244,245,247,.94);backdrop-filter:blur(8px);padding:12px 2px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  header.top h1{font-size:18px;font-weight:700;letter-spacing:.2px}
+  header.top .meta{font-size:11.5px;color:var(--sub)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .card h2{font-size:14.5px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .card h2 .sub{font-size:11.5px;color:var(--sub);font-weight:400}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+  .stat .n{font-size:19px;font-weight:700;line-height:1.2}
+  .stat .l{font-size:11px;color:var(--sub);margin-top:2px}
+  .stat.ok .n{color:var(--ok)}
+  .stat.warn .n{color:var(--warn)}
+
+  .field{margin-bottom:12px;position:relative}
+  .field .lbl{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--sub);margin-bottom:7px;gap:8px}
+  .field .lbl .tip{font-size:11px;color:#9aa0a6}
+  input[type=text],input[type=number],textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:16px;background:#fff;color:var(--txt);outline:none;font-family:inherit}
+  input:focus,textarea:focus{border-color:var(--brand)}
+  #codeInput,#colorInput{font-weight:600;letter-spacing:.2px}
+
+  /* 联想下拉 */
+  .drop{position:absolute;left:0;right:0;top:calc(100% - 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(20,30,40,.13);max-height:210px;overflow-y:auto;padding:5px}
+  .drop.hidden{display:none}
+  .drop-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:14px}
+  .drop-item:hover,.drop-item.active{background:var(--brand-soft)}
+  .drop-item .di-main{font-weight:700;flex:0 0 auto;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .drop-item .di-colors{flex:1;display:flex;gap:4px;overflow:hidden;white-space:nowrap}
+  .drop-item .di-colors em{font-style:normal;font-size:11px;color:#4c545c;background:#f1f3f5;border-radius:4px;padding:1px 5px}
+  .drop-item .di-meta{font-size:11.5px;color:var(--sub);flex:0 0 auto}
+  .drop-item.new{color:var(--brand);font-weight:600}
+  .drop-empty{padding:14px 10px;font-size:13px;color:var(--sub);text-align:center}
+
+  .chips{display:flex;gap:7px;padding:2px 0 4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chips::-webkit-scrollbar{display:none}
+  .chips.wrap{flex-wrap:wrap;overflow:visible}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:#fbfbfc;color:var(--txt);border-radius:999px;padding:8px 15px;font-size:14px;cursor:pointer;white-space:nowrap;transition:.12s;font-family:inherit}
+  .chip:active{transform:scale(.97)}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .chip.add{border-style:dashed;color:var(--sub);background:#fff}
+  .chip.sz{min-width:52px;text-align:center;padding:8px 12px}
+  .addbox{display:flex;gap:7px;margin-top:7px}
+  .addbox.hidden{display:none}
+  .addbox input{flex:1;padding:9px 11px;font-size:14px}
+  .addbox button{flex:0 0 auto;border:none;border-radius:10px;background:var(--brand);color:#fff;font-size:13.5px;padding:0 14px;font-weight:600;cursor:pointer;font-family:inherit}
+
+  .qty-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:2px}
+  .btn{border:none;border-radius:11px;padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer;background:var(--brand);color:#fff;white-space:nowrap;font-family:inherit}
+  .btn:active{opacity:.85}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--txt)}
+  .btn.out{background:var(--warn-soft);color:var(--warn);border:1px solid #f2c4c0}
+  .btn.sm{padding:7px 12px;font-size:13px;border-radius:9px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .note{font-size:11.5px;color:var(--sub);margin-top:10px;line-height:1.65}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .toolbar input[type=text]{flex:1;min-width:120px;padding:9px 12px;font-size:14px}
+  .toolbar .spacer{flex:1}
+  .chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub);cursor:pointer;user-select:none}
+  .chk input{width:16px;height:16px;accent-color:var(--brand)}
+
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px}
+  th,td{padding:9px 4px;text-align:center;border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);word-break:break-word}
+  th:last-child,td:last-child{border-right:none}
+  th{font-size:11.5px;color:var(--sub);font-weight:500;background:#fafbfc}
+  td.code,td.color{font-weight:600;background:#fcfdfd;border-right:1px solid var(--line)}
+  td.code{font-size:14px;letter-spacing:.2px}
+  td.color{font-weight:500}
+  td.tot{font-weight:700;color:var(--brand);background:var(--brand-soft)}
+  .qty-ok{color:var(--ok);font-weight:700;font-variant-numeric:tabular-nums}
+  .qty-zero{color:var(--warn);font-weight:700;font-variant-numeric:tabular-nums}
+  .op{border:none;background:none;color:var(--sub);font-size:12.5px;cursor:pointer;padding:4px 2px;font-family:inherit;line-height:1.2}
+  .op.del{color:var(--warn)}
+  .empty{padding:26px 10px;text-align:center;color:var(--sub);font-size:13.5px}
+
+  /* 款号库 */
+  .lib-table td.code{text-align:center}
+  .lib-table .lc{font-weight:700;font-size:14.5px;letter-spacing:.3px}
+  .lib-table .ldel{display:block;margin:3px auto 0;font-size:11.5px;color:#aeb4bb}
+  .lib-table .ldel:hover{color:var(--warn)}
+  .lib-table td{vertical-align:middle}
+  /* 款号库滚动区：表头固定，内容可上下滑动 */
+  .lib-scroll{max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .lib-table thead th{position:sticky;top:0;z-index:5;background:#fafbfc;box-shadow:inset 0 -1px 0 var(--line2)}
+  .lib-table .code-ops{display:flex;justify-content:center;gap:8px;margin-top:3px}
+  .lib-table .code-ops .op{font-size:11.5px}
+  .lib-table .code-ops .ldel{margin:0;display:inline}
+
+  /* 弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(20,24,28,.42);z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;pointer-events:none;transition:opacity .18s}
+  .mask.show{opacity:1;pointer-events:auto}
+  .modal{width:100%;max-width:430px;background:#fff;border-radius:20px;padding:22px 22px 18px;box-shadow:0 24px 60px rgba(0,0,0,.22);transform:translateY(8px) scale(.985);transition:transform .18s;max-height:88vh;overflow-y:auto}
+  .mask.show .modal{transform:none}
+  .modal h3{font-size:20px;font-weight:700;margin-bottom:16px}
+  .modal .mfield{margin-bottom:14px}
+  .modal .mfield label{display:block;font-size:13.5px;color:var(--sub);margin-bottom:7px}
+  .modal .mfield input,.modal .mfield textarea{padding:11px 12px;font-size:15px;border-radius:11px}
+  .modal .mfield textarea{min-height:150px;line-height:1.7;resize:vertical}
+  .modal .hint{font-size:11.5px;color:#9aa0a6;margin-top:6px;line-height:1.6}
+  .modal .mfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .modal .mfoot .btn{padding:10px 22px;font-size:14.5px;border-radius:12px}
+
+  .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#1f2329;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;z-index:80;opacity:0;pointer-events:none;transition:opacity .22s;max-width:88vw;text-align:center}
+  .toast.show{opacity:.96}
+
+  @media (max-width:560px){
+    .qty-row{grid-template-columns:1fr 1fr;grid-template-areas:"qty qty" "in out"}
+    #qtyInput{grid-area:qty}
+    #inBtn{grid-area:in}
+    #outBtn{grid-area:out}
+    .stats{grid-template-columns:repeat(4,1fr)}
+    .stat .n{font-size:17px}
+    .stat .l{font-size:10.5px}
+    .chip{padding:9px 14px}
+    table{font-size:12.5px}
+    th,td{padding:8px 2px}
+    th{font-size:10.5px}
+    td.code{font-size:12.5px}
+    .op{font-size:11.5px}
+    .toolbar input[type=text]{min-width:100%}
+    .modal{padding:18px 16px 14px}
+  }
+</style>
+</head>
+<body>
+<!-- 试用 / 授权锁屏（客户到期解锁用） -->
+<div id="lockMask" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(20,22,25,.82);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:16px;padding:26px 22px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+    <img src="data:image/jpeg;base64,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" alt="库存统计工具" style="width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 12px;border:1px solid #eee6d8">
+    <h3 style="margin:0 0 10px;font-size:18px">使用期限已到期</h3>
+    <p style="color:#646a73;font-size:14px;margin:0 0 16px;line-height:1.6">本工具免费试用 7 天。如需继续使用，请联系商家续费，把拿到的解锁码粘贴到下方即可继续使用。忘记解锁码时，授权期内可在「备份与跨设备传输」里查看本机解锁码。</p>
+    <input id="unlockCode" type="text" placeholder="粘贴解锁码" style="width:100%;border:1px solid #e6e8ec;border-radius:10px;padding:11px 12px;font-size:15px;margin-bottom:10px;outline:none">
+    <button class="btn" id="unlockBtn" style="width:100%">解锁使用</button>
+    <p id="lockMsg" style="margin:10px 0 0;font-size:13px;color:#c8483c;min-height:18px"></p>
+  </div>
+</div>
+<div class="wrap">
+  <header class="top">
+    <h1>库存统计工具</h1>
+    <span class="meta">v1.0.3 · 数据存在本机浏览器</span>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="stStyles">0</div><div class="l">款号</div></div>
+    <div class="stat"><div class="n" id="stKinds">0</div><div class="l">款色码</div></div>
+    <div class="stat ok"><div class="n" id="stQty">0</div><div class="l">库存总件</div></div>
+    <div class="stat warn"><div class="n" id="stZero">0</div><div class="l">零库存</div></div>
+  </div>
+
+  <!-- ===== 入库 / 出库 ===== -->
+  <section class="card">
+    <h2>入库 / 出库 <span class="sub">款号、颜色都能直接输入</span></h2>
+
+    <div class="field">
+      <div class="lbl"><span>款号</span><span class="tip">输一部分就弹出，库里没有的自动建档</span></div>
+      <input type="text" id="codeInput" placeholder="如 8039 / SM15 / 秋款A02" autocomplete="off">
+      <div class="drop hidden" id="codeDrop"></div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>颜色</span><span class="tip" id="colorTip">可直接输入，也能点选</span></div>
+      <input type="text" id="colorInput" placeholder="如 白色 / 黑色，输入一点就会弹出" autocomplete="off">
+      <div class="drop hidden" id="colorDrop"></div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>尺码</span><span class="tip">点选，可自行增加</span></div>
+      <div class="chips wrap" id="sizeChips"></div>
+      <div class="addbox hidden" id="sizeAddWrap">
+        <input type="text" id="sizeAddInput" placeholder="输入尺码，如 XXL / 90 / 均码">
+        <button type="button" id="sizeAddOk">加入</button>
+      </div>
+    </div>
+
+    <div class="qty-row">
+      <input type="number" id="qtyInput" inputmode="numeric" min="1" placeholder="数量">
+      <button class="btn" id="inBtn" type="button">入库 ＋</button>
+      <button class="btn out" id="outBtn" type="button">出库 －</button>
+    </div>
+    <p class="note">同款同色同码自动累加或扣减，出库不会扣成负数。新出现的款号、颜色会同步进款号库。</p>
+  </section>
+
+  <!-- ===== 库存明细 ===== -->
+  <section class="card">
+    <h2>库存明细 <span class="sub">按 款号 → 颜色 → 尺码（小到大）排序</span></h2>
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="搜索款号 / 颜色 / 尺码">
+      <button class="btn ghost sm" id="undoBtn" type="button">撤销上一步</button>
+      <button class="btn ghost sm" id="xlsBtn" type="button">导出 Excel</button>
+      <button class="btn ghost sm" id="csvBtn" type="button">导出 CSV</button>
+      <button class="btn out sm" id="detailClearBtn" type="button">清空全部</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <colgroup>
+          <col style="width:18%"><col style="width:17%"><col style="width:12%"><col style="width:12%"><col style="width:17%"><col style="width:14%">
+        </colgroup>
+        <thead>
+          <tr><th>款号</th><th>颜色</th><th>尺码</th><th>数量</th><th>款号合计</th><th>操作</th></tr>
+        </thead>
+        <tbody id="stockBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="stockEmpty">暂无库存，先在上方入库</div>
+    <div class="toolbar" style="margin-top:10px">
+      <button class="btn ghost sm" id="copyBtn" type="button">复制表格</button>
+      <div class="spacer"></div>
+      <label class="chk"><input type="checkbox" id="withTotal" checked>CSV 带「款号合计」列</label>
+    </div>
+  </section>
+
+  <!-- ===== 款号库 ===== -->
+  <section class="card">
+    <h2>款号库 <span class="sub" id="libCount">0 个款号</span></h2>
+    <div class="toolbar">
+      <input type="text" id="libSearch" placeholder="搜索款号 / 颜色" autocomplete="off">
+      <button class="btn sm" id="batchBtn" type="button">批量导入款号颜色</button>
+      <button class="btn ghost sm" id="addOneBtn" type="button">单个新增</button>
+      <button class="btn ghost sm" id="tidyBtn" type="button">整理款号颜色</button>
+      <button class="btn out sm" id="libClearBtn" type="button">清空全部款号</button>
+    </div>
+    <div class="table-scroll lib-scroll">
+      <table class="lib-table">
+        <colgroup><col style="width:32%"><col style="width:52%"><col style="width:16%"></colgroup>
+        <thead><tr><th>款号</th><th>颜色</th><th>操作</th></tr></thead>
+        <tbody id="libBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="libEmpty" style="padding:16px">还没有款号，点上面「批量导入款号颜色」一次贴进来</div>
+    <p class="note">款号库只记款号和颜色。入库时输入库里没有的款号或颜色，登记完会自动加进来。改款号会把该款的颜色和库存一起转到新款号上。</p>
+  </section>
+
+  <!-- ===== 备份 ===== -->
+  <section class="card">
+    <h2>备份与跨设备传输</h2>
+    <div id="licBox" style="border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#f8faf9">
+      <div id="licInfo" style="font-size:13px;color:#4a5560;line-height:1.7">正在读取授权…</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <input id="licInput" placeholder="粘贴解锁码（试用期内可留空）" style="flex:1 1 160px;min-width:140px;border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:13px;font-family:inherit">
+        <button class="btn sm" id="licBtn" type="button">激活</button>
+      </div>
+      <div id="licMsg" style="font-size:12px;color:#c8483c;min-height:16px;margin-top:4px"></div>
+    </div>
+    <div class="toolbar">
+      <button class="btn ghost sm" id="bkFileBtn" type="button">导出备份</button>
+      <button class="btn ghost sm" id="bkImportBtn" type="button">导入备份文件</button>
+      <input type="file" id="bkFile" accept=".json" hidden>
+      <button class="btn ghost sm" id="bkCopyBtn" type="button">复制备份文本</button>
+    </div>
+    <textarea id="bkText" rows="3" placeholder="把另一台设备发来的备份文本粘贴到这里，再点「导入文本备份」" style="width:100%;border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
+    <div class="toolbar" style="margin-top:8px">
+      <button class="btn sm" id="bkTextImportBtn" type="button">导入文本备份</button>
+      <div class="spacer"></div>
+      <button class="btn out sm" id="clearBtn" type="button">清空全部</button>
+    </div>
+    <p class="note">备份里包含款号库、颜色、尺码和库存，换手机或换电脑导入即可接着用。</p>
+  
+  </section>
+
+  <!-- 安装到桌面 -->
+  <section class="card" id="installCard">
+    <h2>安装到桌面 <span class="cnt">手机、电脑都能装成图标，点一下直接打开</span></h2>
+    <div class="toolbar">
+      <button class="btn sm" id="installBtn" type="button">一键安装到桌面</button>
+      <button class="btn ghost sm" id="copyUrlBtn" type="button">复制网址</button>
+    </div>
+    <p class="note" id="installState">正在检测…</p>
+    <details style="margin-top:2px">
+      <summary style="cursor:pointer;font-size:13px;color:var(--brand)">装不上？按手机 / 电脑分别看步骤</summary>
+      <div style="font-size:13px;line-height:1.95;color:var(--sub);margin-top:8px">
+        <b>安卓手机（Chrome / Edge / 华为 / 小米浏览器）</b><br>
+        先用网址打开本工具 → 右上角「⋮」→ 选「安装应用」或「添加到主屏幕」→ 确认。装好图标会出现在桌面，点开是全屏、没有地址栏。
+        <div style="height:8px"></div>
+        <b>iPhone（必须用 Safari）</b><br>
+        Safari 打开网址 → 底部「分享」按钮 ⤴ → 往下找「添加到主屏幕」→ 添加。用微信内置浏览器打开是装不了的，右上角「…」→ 在浏览器中打开，再用 Safari。
+        <div style="height:8px"></div>
+        <b>Windows / Mac 电脑</b><br>
+        Chrome 或 Edge 打开网址 → 地址栏右边会出现一个「安装」小图标（显示器带下箭头），点它 → 安装，桌面和开始菜单就有图标了；找不到图标时用菜单：Chrome「⋮ → 投放、保存和共享 → 安装页面为应用」，Edge「… → 应用 → 安装此站点为应用」。
+        <div style="height:8px"></div>
+        <b>为什么以前只加出一个带 Chrome 角标的书签</b><br>
+        那是「添加到主屏幕」的书签，不是安装的应用：一是用了本地文件（file://）打开，二是微信里直接添加，三是当时线上还是旧版页面没有安装配置。现在用 https 网址 + Chrome/Edge/Safari 走上面的步骤，才会拿到干净的图标。
+        <div style="height:8px"></div>
+        <b>电脑装不上时的兜底</b><br>
+        用 Chrome 打开网址 → 「⋮ → 更多工具 → 创建快捷方式」，勾上「在窗口中打开」，桌面也会有图标（图标由 Chrome 生成，可能不如安装版精致）。
+      </div>
+    </details>
+  </section>
+</div>
+
+<!-- 弹窗 -->
+<div class="mask" id="mask">
+  <div class="modal" id="modal"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   基础工具
+   ============================================================ */
+const KEY = "stock_tool_v2";
+const OLD_KEY = "stock_tool_v1";
+const HKEY = "stock_tool_hist";
+const DEFAULT_SIZES = ["XS","S","M","L","XL"];
+
+const $ = id => document.getElementById(id);
+const low = s => String(s == null ? "" : s).trim().toLowerCase();
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+let DB = { v:2, styles:[], sizes:DEFAULT_SIZES.slice(), items:[] };
+let HIST = [];
+
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){ toast("本机存储已满，请及时导出备份"); } }
+
+/* ---------- 撤销 ---------- */
+function snapshot(label){
+  HIST.push({ label, t: Date.now(), data: JSON.stringify({ items:DB.items, styles:DB.styles, sizes:DB.sizes }) });
+  if(HIST.length > 20) HIST.shift();
+  try{ localStorage.setItem(HKEY, JSON.stringify(HIST)); }catch(e){}
+  refreshUndo();
+}
+function refreshUndo(){
+  const b = $("undoBtn");
+  if(!b) return;
+  b.disabled = !HIST.length;
+  b.textContent = HIST.length ? "撤销上一步" : "无操作可撤销";
+}
+function undo(){
+  if(!HIST.length){ toast("没有可撤销的操作"); return; }
+  const s = HIST.pop();
+  try{
+    const d = JSON.parse(s.data);
+    DB.items = d.items || [];
+    DB.styles = d.styles || [];
+    DB.sizes = d.sizes || DEFAULT_SIZES.slice();
+  }catch(e){ toast("撤销失败"); return; }
+  save();
+  try{ localStorage.setItem(HKEY, JSON.stringify(HIST)); }catch(e){}
+  renderAll();
+  toast("已撤销：" + (s.label || "上一步"));
+}
+
+/* ---------- 数据规整 ---------- */
+function normalizeDB(d){
+  const out = { v:2, styles:[], sizes:DEFAULT_SIZES.slice(), items:[] };
+  const findS = code => out.styles.find(s => low(s.code) === low(code)) || null;
+  const addStyle = code => {
+    code = String(code||"").trim();
+    if(!code) return null;
+    let st = findS(code);
+    if(!st){ st = { id: uid(), code, colors: [], createdAt: Date.now() }; out.styles.push(st); }
+    return st;
+  };
+  const addColor = (code, color) => {
+    color = String(color||"").trim();
+    if(!color) return;
+    const st = addStyle(code); if(!st) return;
+    if(!st.colors.some(c => low(c) === low(color))) st.colors.push(color);
+  };
+  const addSize = size => {
+    size = String(size||"").trim();
+    if(!size) return;
+    if(!out.sizes.some(s => low(s) === low(size))) out.sizes.push(size);
+  };
+
+  if(!d || typeof d !== "object") return out;
+  if(Array.isArray(d.sizes)){
+    out.sizes = [];
+    d.sizes.forEach(addSize);
+    DEFAULT_SIZES.forEach(addSize);
+    out.sizes.sort(cmpSize);
+  }
+  if(Array.isArray(d.styles)){
+    d.styles.forEach(s => {
+      const code = String((s && s.code) || "").trim();
+      if(!code || findS(code)) return;
+      const st = addStyle(code);
+      st.createdAt = (s && s.createdAt) || Date.now();
+      ((s && s.colors) || []).forEach(c => addColor(code, c));
+    });
+  }
+  if(Array.isArray(d.items)){
+    d.items.forEach(it => {
+      const code = String((it && it.code) || "").trim();
+      if(!code) return;
+      const size = String((it && it.size) || "").trim();
+      const color = String((it && it.color) || "").trim();
+      let qty = parseInt(it && it.qty, 10); if(isNaN(qty)) qty = 0;
+      const exist = out.items.find(x => low(x.code)===low(code) && low(x.color)===low(color) && low(x.size)===low(size));
+      if(exist) exist.qty += qty;
+      else out.items.push({ id: uid(), code: (findS(code) || addStyle(code)).code, color, size, qty });
+      addSize(size);
+      addColor(code, color);
+    });
+  }
+  return out;
+}
+
+function load(){
+  const raw = localStorage.getItem(KEY);
+  if(raw){
+    try{ DB = normalizeDB(JSON.parse(raw)); }catch(e){}
+  }
+  if(!DB.items.length && !DB.styles.length){
+    const old = localStorage.getItem(OLD_KEY);
+    if(old){
+      try{
+        const d = JSON.parse(old);
+        DB = normalizeDB({ items: (d && d.items) || [] });
+        save();
+      }catch(e){}
+    }
+  }
+  try{ HIST = JSON.parse(localStorage.getItem(HKEY) || "[]") || []; }catch(e){ HIST = []; }
+  if(!Array.isArray(HIST)) HIST = [];
+}
+
+/* ---------- 款号 / 颜色 / 尺码 ---------- */
+function findStyle(code){
+  const k = low(code);
+  return DB.styles.find(s => low(s.code) === k) || null;
+}
+function ensureStyle(code, color){
+  code = String(code||"").trim();
+  if(!code) return null;
+  let st = findStyle(code);
+  if(!st){
+    st = { id: uid(), code, colors: [], createdAt: Date.now() };
+    DB.styles.push(st);
+  }
+  if(color){
+    color = String(color||"").trim();
+    if(color && !st.colors.some(c => low(c) === low(color))) st.colors.push(color);
+  }
+  return st;
+}
+function ensureSize(size){
+  size = String(size||"").trim();
+  if(!size) return false;
+  if(DB.sizes.some(s => low(s) === low(size))) return false;
+  DB.sizes.push(size);
+  DB.sizes.sort(cmpSize);
+  return true;
+}
+function totalOfCode(code){
+  const k = low(code);
+  return DB.items.filter(it => low(it.code) === k).reduce((n,it) => n + it.qty, 0);
+}
+function globalColors(){
+  const arr = [];
+  DB.styles.forEach(st => st.colors.forEach(c => { if(!arr.some(x => low(x) === low(c))) arr.push(c); }));
+  return arr;
+}
+
+/* ---------- 排序 ---------- */
+const SIZE_MAP = {
+  "XXS":-3, "2XS":-3, "XS":-2, "S":-1, "M":0, "L":1, "XL":2,
+  "XXL":3, "2XL":3, "XXXL":4, "3XL":4, "XXXXL":5, "4XL":5,
+  "5XL":6, "6XL":7, "7XL":8, "8XL":9,
+  "加小":-3, "小码":-1, "中码":0, "大码":1, "加大":2, "特加大":3,
+  "均码":60, "F":60, "FREE":60, "ONE":60, "ONESIZE":60
+};
+function sizeKey(s){
+  const t = String(s||"").trim().toUpperCase().replace(/\s+/g,"");
+  if(!t) return [9, 0, ""];
+  if(t in SIZE_MAP) return [0, SIZE_MAP[t], ""];
+  if(/^\d+(\.\d+)?$/.test(t)) return [1, parseFloat(t), ""];
+  return [2, 0, t];
+}
+function cmpSize(a,b){
+  const x = sizeKey(a), y = sizeKey(b);
+  for(let i=0;i<3;i++){
+    if(x[i] < y[i]) return -1;
+    if(x[i] > y[i]) return 1;
+  }
+  return 0;
+}
+function cmpCode(a,b){
+  return String(a||"").localeCompare(String(b||""), "en", {numeric:true, sensitivity:"base"});
+}
+
+/* ---------- 颜色识别：把「8039白色」拆成款号 8039 + 颜色 白色 ---------- */
+const COLOR_WORDS = [
+  "军绿色","燕麦色","咖啡色","驼色","卡其色","奶白色","象牙白","藏青色","宝蓝色","天蓝色",
+  "雾霾蓝","酒红色","玫红色","枣红色","墨绿色","抹茶色","湖水绿","香芋紫","银灰色","深灰色",
+  "浅灰色","花灰色","麻灰色","焦糖色","米白色","浅咖色","深咖色","橘色","桔色","橙色","粉色",
+  "紫色","黄色","蓝色","绿色","红色","白色","黑色","灰色","棕色","褐色","杏色","米色","青色",
+  "银色","金色","花色","咖色","驼",
+  "军绿","燕麦","咖啡","奶白","本白","藏青","宝蓝","天蓝","雾霾蓝","酒红","玫红","枣红","墨绿",
+  "抹茶","湖水绿","香芋紫","银灰","深灰","浅灰","花灰","麻灰","浅咖","深咖","米白","焦糖",
+  "红","白","黑","灰","蓝","绿","黄","紫","粉","青","米","咖"
+].sort((a,b) => b.length - a.length);
+
+function splitCodeColor(raw){
+  const s = String(raw || "").trim();
+  if(!s) return { code:"", color:"" };
+  for(const w of COLOR_WORDS){
+    if(s.length > w.length && s.endsWith(w)){
+      const head = s.slice(0, s.length - w.length).trim();
+      if(head && /[0-9A-Za-z]/.test(head)) return { code: head, color: w };
+    }
+  }
+  return { code: s, color: "" };
+}
+
+/* 合并同款同色同码的重复库存记录 */
+function dedupeItems(){
+  const out = [];
+  DB.items.forEach(it => {
+    const hit = out.find(x => low(x.code)===low(it.code) && low(x.color)===low(it.color) && low(x.size)===low(it.size));
+    if(hit) hit.qty += it.qty; else out.push(it);
+  });
+  DB.items = out;
+}
+
+/* ---------- 解析导入文本：每行 款号[分隔符]颜色... ---------- */
+function parseImportLines(raw){
+  const lines = String(raw||"").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const rows = [];
+  lines.forEach(line => {
+    const parts = line.split(/[,，、;；\t|]+|\s+/).map(s => s.trim()).filter(Boolean);
+    if(!parts.length) return;
+    if(/^(款号|货号|编码|编号)$/i.test(parts[0])) return;  /* 跳过表头 */
+    const first = splitCodeColor(parts[0]);
+    const code = first.code;
+    if(!code) return;
+    const colors = [];
+    if(first.color) colors.push(first.color);
+    parts.slice(1).forEach(p => {
+      const sp = splitCodeColor(p);
+      /* 第二列以后：纯颜色原样收；若写成了「8039白色」也拆出颜色 */
+      const c = sp.color && low(sp.code) === low(code) ? sp.color : p;
+      if(c && !colors.some(x => low(x) === low(c))) colors.push(c);
+    });
+    rows.push({ code, colors });
+  });
+  return rows;
+}
+function colorOrderMap(){
+  const m = {};
+  DB.styles.forEach(st => {
+    const k = low(st.code);
+    if(!m[k]) m[k] = {};
+    st.colors.forEach((c,i) => { if(!(low(c) in m[k])) m[k][low(c)] = i; });
+  });
+  return m;
+}
+function buildGroups(){
+  const order = colorOrderMap();
+  const sorted = DB.items.slice().sort((a,b) => {
+    let r = cmpCode(a.code, b.code); if(r) return r;
+    const oa = order[low(a.code)] || {}, ob = order[low(b.code)] || {};
+    const ia = (low(a.color) in oa) ? oa[low(a.color)] : 9999;
+    const ib = (low(b.color) in ob) ? ob[low(b.color)] : 9999;
+    if(ia !== ib) return ia - ib;
+    r = cmpCode(a.color, b.color); if(r) return r;
+    return cmpSize(a.size, b.size);
+  });
+  const groups = [];
+  sorted.forEach(it => {
+    let g = groups.find(x => low(x.code) === low(it.code));
+    if(!g){ g = { code: it.code, total: 0, rows: 0, colors: [] }; groups.push(g); }
+    let c = g.colors.find(x => low(x.color) === low(it.color));
+    if(!c){ c = { color: it.color, rows: [] }; g.colors.push(c); }
+    c.rows.push(it);
+    g.total += it.qty;
+    g.rows++;
+  });
+  return groups;
+}
+
+/* ============================================================
+   渲染
+   ============================================================ */
+const UI = { color:"" };
+
+function renderTable(){
+  const kw = low($("searchInput").value);
+  let groups = buildGroups();
+  if(kw){
+    groups = groups.map(g => {
+      const colors = g.colors.map(c => ({ color:c.color, rows: c.rows.filter(it => low(it.code+it.color+it.size).includes(kw)) }))
+                             .filter(c => c.rows.length);
+      if(!colors.length) return null;
+      return { code:g.code, colors, total: colors.reduce((n,c)=>n+c.rows.reduce((m,r)=>m+r.qty,0),0), rows: colors.reduce((n,c)=>n+c.rows.length,0) };
+    }).filter(Boolean);
+  }
+
+  const body = $("stockBody");
+  let html = "";
+  groups.forEach(g => {
+    let rowIdx = 0;
+    g.colors.forEach(c => {
+      c.rows.forEach((it, i) => {
+        html += "<tr>";
+        if(rowIdx === 0){ html += `<td class="code" rowspan="${g.rows}"><span>${esc(it.code)}</span></td>`; }
+        if(i === 0){ html += `<td class="color" rowspan="${c.rows.length}"><span>${esc(it.color || "—")}</span></td>`; }
+        html += `<td><span>${esc(it.size || "—")}</span></td>`;
+        html += `<td class="${it.qty > 0 ? "qty-ok" : "qty-zero"}"><span>${it.qty}</span></td>`;
+        if(rowIdx === 0){ html += `<td class="tot" rowspan="${g.rows}"><span>${g.total}</span></td>`; }
+        html += `<td style="white-space:nowrap">
+            <button class="op" data-id="${it.id}" data-act="edit">改</button>
+            <button class="op del" data-id="${it.id}" data-act="del">删</button>
+          </td>`;
+        html += "</tr>";
+        rowIdx++;
+      });
+    });
+  });
+  body.innerHTML = html;
+  $("stockEmpty").style.display = groups.length ? "none" : "block";
+
+  body.querySelectorAll("button.op").forEach(b => {
+    b.onclick = () => {
+      const it = DB.items.find(x => x.id === b.dataset.id);
+      if(!it) return;
+      if(b.dataset.act === "del"){
+        if(!confirm(`确定删除 ${it.code} / ${it.color||"—"} / ${it.size||"—"} 这条库存？`)) return;
+        snapshot("删除库存");
+        DB.items = DB.items.filter(x => x.id !== it.id);
+        save(); renderAll(); toast("已删除");
+      }else{
+        openEditItem(it);
+      }
+    };
+  });
+  refreshUndo();
+}
+
+function renderLib(){
+  const kwEl = $("libSearch");
+  const kw = low(kwEl ? kwEl.value : "");
+  const body = $("libBody");
+  const empty = $("libEmpty");
+
+  const all = DB.styles.slice().sort((a,b) => cmpCode(a.code, b.code));
+  const list = kw
+    ? all.filter(st => low(st.code).includes(kw) || st.colors.some(c => low(c).includes(kw)))
+    : all;
+
+  $("libCount").textContent = kw
+    ? "匹配 " + list.length + " / 共 " + DB.styles.length + " 个款号"
+    : DB.styles.length + " 个款号";
+
+  if(!list.length){
+    body.innerHTML = "";
+    empty.textContent = kw ? "没有匹配的款号或颜色" : "还没有款号，点上面「批量导入款号颜色」一次贴进来";
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  let html = "";
+  list.forEach(st => {
+    const colors = st.colors.length ? st.colors : [""];
+    colors.forEach((c, i) => {
+      html += "<tr>";
+      if(i === 0){
+        html += `<td class="code" rowspan="${colors.length}">
+            <span class="lc">${esc(st.code)}</span>
+            <span class="code-ops">
+              <button class="op ledit" data-code="${esc(st.code)}" data-act="rename">改</button>
+              <button class="op del ldel" data-code="${esc(st.code)}">删款</button>
+            </span>
+          </td>`;
+      }
+      html += c
+        ? `<td class="color"><span>${esc(c)}</span></td><td><button class="op del" data-code="${esc(st.code)}" data-color="${esc(c)}">删</button></td>`
+        : `<td><span style="color:#9aa0a6">未填颜色</span></td><td></td>`;
+      html += "</tr>";
+    });
+  });
+  body.innerHTML = html;
+
+  body.querySelectorAll("button[data-act=rename]").forEach(el => {
+    el.onclick = () => openRenameStyle(el.dataset.code);
+  });
+
+  body.querySelectorAll("button[data-color]").forEach(el => {
+    el.onclick = () => {
+      const st = findStyle(el.dataset.code); if(!st) return;
+      const color = el.dataset.color;
+      const used = DB.items.filter(it => low(it.code)===low(st.code) && low(it.color)===low(color));
+      const msg = used.length
+        ? `${st.code} 的「${color}」有 ${used.length} 条库存记录，删除颜色会同时删除这些记录，确定？`
+        : `从 ${st.code} 删除颜色「${color}」？`;
+      if(!confirm(msg)) return;
+      snapshot("删除颜色");
+      st.colors = st.colors.filter(c => low(c) !== low(color));
+      DB.items = DB.items.filter(it => !(low(it.code)===low(st.code) && low(it.color)===low(color)));
+      save(); renderAll(); toast("已删除颜色");
+    };
+  });
+  body.querySelectorAll("button.ldel").forEach(el => {
+    el.onclick = () => {
+      const st = findStyle(el.dataset.code); if(!st) return;
+      const n = DB.items.filter(it => low(it.code) === low(st.code)).length;
+      if(!confirm(n ? `删除款号 ${st.code}？该款 ${n} 条库存记录会一起删除。` : `删除款号 ${st.code}？`)) return;
+      snapshot("删除款号");
+      DB.styles = DB.styles.filter(s => s !== st);
+      DB.items = DB.items.filter(it => low(it.code) !== low(st.code));
+      save(); renderAll(); toast("已删除款号");
+    };
+  });
+}
+
+function renderStats(){
+  $("stStyles").textContent = DB.styles.length;
+  $("stKinds").textContent = DB.items.length;
+  $("stQty").textContent = DB.items.reduce((n,it) => n + it.qty, 0);
+  $("stZero").textContent = DB.items.filter(it => it.qty <= 0).length;
+}
+
+function renderSizeChips(){
+  const wrap = $("sizeChips");
+  const sizes = DB.sizes.slice().sort(cmpSize);
+  let html = sizes.map(s => `<button type="button" class="chip sz" data-size="${esc(s)}">${esc(s)}</button>`).join("");
+  html += `<button type="button" class="chip sz add" id="sizeAddChip">＋</button>`;
+  wrap.innerHTML = html;
+  wrap.querySelectorAll("[data-size]").forEach(b => {
+    b.onclick = () => {
+      UI.size = (UI.size === b.dataset.size) ? "" : b.dataset.size;
+      renderSizeChips();
+    };
+    if(UI.size === b.dataset.size) b.classList.add("on");
+  });
+  wrap.querySelector("#sizeAddChip").onclick = () => {
+    $("sizeAddWrap").classList.remove("hidden");
+    $("sizeAddInput").value = "";
+    $("sizeAddInput").focus();
+  };
+}
+
+function renderAll(){
+  renderStats(); renderSizeChips(); renderTable(); renderLib(); refreshUndo();
+  updateColorTip();
+}
+
+function updateColorTip(){
+  const st = findStyle($("codeInput").value.trim());
+  const tip = $("colorTip");
+  if(!tip) return;
+  tip.textContent = (st && st.colors.length)
+    ? `该款已登记 ${st.colors.length} 个颜色`
+    : "可直接输入，也能点选";
+}
+
+/* ============================================================
+   联想下拉（通用）
+   ============================================================ */
+function attachSuggest(inputId, dropId, build, opts){
+  opts = opts || {};
+  const input = $(inputId), drop = $(dropId);
+  let idx = -1;
+
+  function close(){ drop.classList.add("hidden"); idx = -1; }
+  function pick(val){
+    input.value = val;
+    close();
+    input.blur();
+    if(opts.onPick) opts.onPick(val);
+  }
+  function render(){
+    const q = input.value.trim();
+    if(!q){ close(); return; }          /* 空输入不弹候选，避免一点就一大片 */
+    const { items, allowNew, newLabel } = build(q);
+    const exact = !!q && items.some(o => low(o.value) === low(q));
+    if(exact){ close(); return; }          /* 已经打全了就不再挡下面的按钮 */
+
+    let html = "";
+    html += items.map(o => `<div class="drop-item" data-val="${esc(o.value)}">
+        <span class="di-main">${esc(o.value)}</span>
+        <span class="di-colors">${(o.tags||[]).map(t=>`<em>${esc(t)}</em>`).join("")}</span>
+        <span class="di-meta">${esc(o.meta||"")}</span></div>`).join("");
+    if(allowNew) html += `<div class="drop-item new" data-val="${esc(q)}"><span class="di-main">＋ ${esc(newLabel)}「${esc(q)}」</span><span class="di-colors"></span><span class="di-meta">登记后自动建档</span></div>`;
+    if(!html) html = `<div class="drop-empty">没有匹配项，直接输入即可</div>`;
+    drop.innerHTML = html;
+    drop.classList.remove("hidden");
+    idx = -1;
+    drop.querySelectorAll(".drop-item").forEach(el => {
+      el.addEventListener("pointerdown", e => { e.preventDefault(); pick(el.dataset.val); });
+    });
+  }
+
+  input.addEventListener("input", render);
+  input.addEventListener("focus", () => { if(input.value.trim()) render(); });
+  input.addEventListener("blur", () => setTimeout(close, 140));
+  input.addEventListener("keydown", e => {
+    const items = [...drop.querySelectorAll(".drop-item")];
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+      if(!items.length) return;
+      e.preventDefault();
+      idx = e.key === "ArrowDown" ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
+      items.forEach((el,i) => el.classList.toggle("active", i === idx));
+      items[idx].scrollIntoView({block:"nearest"});
+    }else if(e.key === "Enter"){
+      if(idx >= 0 && items[idx]){ e.preventDefault(); pick(items[idx].dataset.val); }
+      else { close(); input.blur(); }
+    }else if(e.key === "Escape"){ close(); input.blur(); }
+  });
+  document.addEventListener("pointerdown", e => {
+    if(!e.target.closest("#" + dropId) && e.target !== input) close();
+  });
+  return { close };
+}
+
+/* 款号联想 */
+attachSuggest("codeInput", "codeDrop", q => {
+  const ql = low(q);
+  const list = DB.styles.filter(st => !ql || low(st.code).includes(ql))
+    .sort((a,b) => {
+      const as = low(a.code).startsWith(ql) ? 0 : 1;
+      const bs = low(b.code).startsWith(ql) ? 0 : 1;
+      if(as !== bs) return as - bs;
+      return cmpCode(a.code, b.code);
+    }).slice(0, 8)
+    .map(st => ({ value: st.code, tags: st.colors.slice(0,4), meta: "库存 " + totalOfCode(st.code) }));
+  const exact = ql && DB.styles.some(st => low(st.code) === ql);
+  return { items: list, allowNew: !!q && !exact, newLabel: "使用新款号" };
+}, { onPick: () => updateColorTip() });
+
+/* 颜色联想 */
+attachSuggest("colorInput", "colorDrop", q => {
+  const ql = low(q);
+  const st = findStyle($("codeInput").value.trim());
+  const pool = (st && st.colors.length) ? st.colors.slice() : globalColors().slice();
+  const list = pool.filter(c => !ql || low(c).includes(ql))
+    .sort((a,b) => {
+      const as = low(a).startsWith(ql) ? 0 : 1;
+      const bs = low(b).startsWith(ql) ? 0 : 1;
+      if(as !== bs) return as - bs;
+      return cmpCode(a,b);
+    }).slice(0, 8).map(c => ({ value: c, tags: [], meta: "" }));
+  const exact = ql && pool.some(c => low(c) === ql);
+  return { items: list, allowNew: !!q && !exact, newLabel: "使用新颜色" };
+});
+
+/* ============================================================
+   入库 / 出库
+   ============================================================ */
+function readEntry(){
+  let code = $("codeInput").value.trim();
+  let color = $("colorInput").value.trim();
+  /* 款号里带着颜色（如 8039白色）、颜色又没单独填，就自动拆开 */
+  if(code && !color){
+    const r = splitCodeColor(code);
+    if(r.color){ code = r.code; color = r.color; }
+  }
+  return {
+    code,
+    color,
+    size: UI.size,
+    qty: parseInt($("qtyInput").value, 10)
+  };
+}
+function afterWrite(){
+  save(); renderAll();
+  /* 入/出库完成就清空款号和颜色，方便录下一笔 */
+  $("codeInput").value = "";
+  $("colorInput").value = "";
+  $("qtyInput").value = "";
+  $("codeDrop").classList.add("hidden");
+  $("colorDrop").classList.add("hidden");
+  updateColorTip();
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+}
+
+function doIn(){
+  const { code, color, size, qty } = readEntry();
+  if(!code){ toast("请填写款号"); $("codeInput").focus(); return; }
+  if(!color){ toast("请填写颜色"); $("colorInput").focus(); return; }
+  if(!size){ toast("请点选尺码"); return; }
+  if(isNaN(qty) || qty <= 0){ toast("入库数量要大于 0"); $("qtyInput").focus(); return; }
+
+  snapshot("入库");
+  ensureSize(size);
+  const st = ensureStyle(code, color);
+
+  const exist = DB.items.find(it => low(it.code)===low(st.code) && low(it.color)===low(color) && low(it.size)===low(size));
+  if(exist) exist.qty += qty;
+  else DB.items.push({ id: uid(), code: st.code, color, size, qty });
+
+  afterWrite();
+  toast(`入库 ${st.code} · ${color} · ${size} × ${qty}`);
+}
+
+function doOut(){
+  const { code, color, size, qty } = readEntry();
+  if(!code){ toast("请填写款号"); return; }
+  if(!color){ toast("请填写颜色"); return; }
+  if(!size){ toast("请点选尺码"); return; }
+  if(isNaN(qty) || qty <= 0){ toast("出库数量要大于 0"); return; }
+
+  const it = DB.items.find(x => low(x.code)===low(code) && low(x.color)===low(color) && low(x.size)===low(size));
+  if(!it){ toast("没有该款号/颜色/尺码的库存记录"); return; }
+  if(qty > it.qty){ toast(`库存不足，当前只剩 ${it.qty} 件`); return; }
+  snapshot("出库");
+  it.qty -= qty;
+  afterWrite();
+  toast(`出库 ${it.code} · ${color} · ${size} × ${qty}，剩余 ${it.qty}`);
+}
+
+/* ============================================================
+   弹窗
+   ============================================================ */
+let modalOnSubmit = null;
+function openModal(html, onSubmit){
+  $("modal").innerHTML = html;
+  $("mask").classList.add("show");
+  document.body.classList.add("lock");
+  modalOnSubmit = onSubmit || null;
+  const first = $("modal").querySelector("input,textarea");
+  if(first) setTimeout(() => { try{ first.focus(); }catch(e){} }, 60);
+}
+function closeModal(){
+  $("mask").classList.remove("show");
+  document.body.classList.remove("lock");
+  modalOnSubmit = null;
+}
+$("mask").addEventListener("pointerdown", e => { if(e.target === $("mask")) closeModal(); });
+$("modal").addEventListener("click", e => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if(act === "cancel") closeModal();
+  if(act === "ok" && modalOnSubmit) modalOnSubmit();
+});
+
+/* ---- 修改单条库存 ---- */
+function openEditItem(it){
+  const sizeOpts = [...new Set([...DB.sizes, it.size])].filter(Boolean).sort(cmpSize);
+  openModal(`
+    <h3>修改【${esc(it.code)} · ${esc(it.color||"—")} · ${esc(it.size||"—")}】</h3>
+    <div class="mfield">
+      <label>款号（留空不改）</label>
+      <input type="text" id="edCode" value="${esc(it.code)}" autocomplete="off">
+      <div class="hint">改了款号会同步款号库，不会丢原来的颜色</div>
+    </div>
+    <div class="mfield">
+      <label>颜色（留空不改）</label>
+      <input type="text" id="edColor" value="${esc(it.color)}" autocomplete="off" list="edColorList">
+      <datalist id="edColorList">${(findStyle(it.code)?.colors || []).map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+    </div>
+    <div class="mfield">
+      <label>尺码</label>
+      <input type="text" id="edSize" value="${esc(it.size)}" autocomplete="off" list="edSizeList">
+      <datalist id="edSizeList">${sizeOpts.map(s => `<option value="${esc(s)}">`).join("")}</datalist>
+    </div>
+    <div class="mfield">
+      <label>库存数量</label>
+      <input type="number" id="edQty" value="${it.qty}" inputmode="numeric" min="0">
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="cancel" type="button">取消</button>
+      <button class="btn" data-act="ok" type="button">确定</button>
+    </div>
+  `, () => {
+    const code = $("edCode").value.trim() || it.code;
+    const color = $("edColor").value.trim() || it.color;
+    const size = $("edSize").value.trim() || it.size;
+    const n = parseInt($("edQty").value, 10);
+    if(isNaN(n) || n < 0){ toast("数量要填 0 或更大的整数"); return; }
+
+    snapshot("修改库存");
+    ensureStyle(code, color);
+    ensureSize(size);
+    const conflict = DB.items.find(x => x.id !== it.id && low(x.code)===low(code) && low(x.color)===low(color) && low(x.size)===low(size));
+    if(conflict){
+      if(!confirm(`已存在 ${code} / ${color} / ${size} 的库存，确定合并成一条？`)) { HIST.pop(); refreshUndo(); return; }
+      conflict.qty += n;
+      DB.items = DB.items.filter(x => x.id !== it.id);
+    }else{
+      it.code = findStyle(code).code; it.color = color; it.size = size; it.qty = n;
+    }
+    closeModal(); save(); renderAll(); toast("已修改");
+  });
+}
+
+/* ---- 批量导入款号颜色 ---- */
+function openBatchImport(){
+  openModal(`
+    <h3>批量导入款号颜色</h3>
+    <div class="mfield">
+      <label>导入格式（一行一个款号）</label>
+      <div class="hint" style="font-size:12.5px;line-height:1.95;color:#4c545c;background:#fafbfc;border:1px solid #eef0f3;border-radius:10px;padding:10px 12px">
+        <b>① 款号 + 颜色（推荐）</b>：款号和颜色用空格或逗号隔开<br>
+        <span style="color:#646a73">8039 白色,黑色｜SM15 白色 灰色｜8222,咖啡色,绿色</span><br>
+        <b>② 连写也行，自动认颜色</b>：<br>
+        <span style="color:#646a73">8039白色 → 款号 8039、颜色 白色</span><br>
+        <span style="color:#646a73">6668灰色,红色 → 款号 6668、颜色 灰色、红色</span><br>
+        <b>③ 只写款号</b>：颜色以后再补<br>
+        <span style="color:#646a73">秋款A02</span>
+      </div>
+      <div class="hint">颜色认常见名称：白/黑/灰/红/蓝/绿/黄/粉/紫/米/咖/驼/燕麦/军绿/卡其/藏青/酒红/香芋紫… 认不出就把颜色单独写一列。</div>
+    </div>
+    <div class="mfield">
+      <label>粘贴内容，或从文件 / 表格导入</label>
+      <textarea id="btText" placeholder="8039 白色,黑色&#10;6668灰色&#10;SM15 白色 灰色&#10;秋款A02 奶白、燕麦"></textarea>
+      <div class="toolbar" style="margin-top:8px">
+        <button class="btn ghost sm" data-act="pickfile" type="button">选择文件导入</button>
+        <span class="hint" style="margin:0">支持 .xlsx .xls .csv .txt，表格读前两列：款号｜颜色</span>
+      </div>
+      <input type="file" id="btFile" accept=".xlsx,.xls,.csv,.txt" hidden>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="cancel" type="button">取消</button>
+      <button class="btn" data-act="ok" type="button">导入</button>
+    </div>
+  `, () => {
+    const raw = $("btText").value;
+    const rows = parseImportLines(raw);
+    if(!rows.length){ toast("请先粘贴款号或选择文件"); return; }
+
+    let codes = 0, colors = 0, skipped = 0;
+    snapshot("批量导入款号颜色");
+    rows.forEach(r => {
+      const st = ensureStyle(r.code, null);
+      if(!st){ skipped++; return; }
+      codes++;
+      r.colors.forEach(c => {
+        if(!st.colors.some(x => low(x) === low(c))){ st.colors.push(c); colors++; }
+      });
+    });
+    closeModal(); save(); renderAll();
+    toast(`已导入 ${codes} 个款号、${colors} 个新颜色${skipped ? "，跳过 " + skipped + " 行" : ""}`);
+  });
+
+  /* 文件选择：表格读前两列，文本直接读行 */
+  const pickBtn = document.querySelector('#modal button[data-act="pickfile"]');
+  if(pickBtn) pickBtn.onclick = () => $("btFile").click();
+  $("btFile").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const name = (f.name || "").toLowerCase();
+    if(/\.(xlsx|xls)$/.test(name)){
+      loadXLSX(() => {
+        const fr = new FileReader();
+        fr.onload = ev => {
+          try{
+            const wb = XLSX.read(new Uint8Array(ev.target.result), {type:"array"});
+            const sh = wb.Sheets[wb.SheetNames[0]];
+            const aoa = XLSX.utils.sheet_to_json(sh, {header:1, blankrows:false, defval:""});
+            const lines = aoa.map(row => (row || []).map(v => String(v == null ? "" : v).trim()).filter(Boolean).join("\t"))
+                             .filter(Boolean);
+            $("btText").value = lines.join("\n");
+            toast(`已读取 ${lines.length} 行，确认后点「导入」`);
+          }catch(err){ toast("表格读取失败，可另存为 CSV 再导入"); }
+        };
+        fr.readAsArrayBuffer(f);
+      });
+    }else{
+      const fr = new FileReader();
+      fr.onload = ev => {
+        const txt = String(ev.target.result || "");
+        const lines = txt.split(/\r?\n/).map(s => s.replace(/^["']|["']$/g, "").trim()).filter(Boolean);
+        $("btText").value = lines.join("\n");
+        toast(`已读取 ${lines.length} 行，确认后点「导入」`);
+      };
+      fr.readAsText(f, "utf-8");
+    }
+    e.target.value = "";
+  });
+}
+
+/* 按需加载表格解析库 */
+function loadXLSX(cb){
+  if(window.XLSX) return cb();
+  const s = document.createElement("script");
+  s.src = "https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  s.onload = () => cb();
+  s.onerror = () => toast("表格解析库加载失败，请把表格另存为 CSV 再导入");
+  document.head.appendChild(s);
+}
+
+/* ---- 单个新增款号 ---- */
+function openAddOne(){
+  openModal(`
+    <h3>新增款号</h3>
+    <div class="mfield">
+      <label>款号</label>
+      <input type="text" id="nwCode" placeholder="如 8039 / SM15 / 秋款A02" autocomplete="off">
+    </div>
+    <div class="mfield">
+      <label>颜色（多个用逗号隔开，可留空）</label>
+      <input type="text" id="nwColors" placeholder="白色,黑色" autocomplete="off">
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="cancel" type="button">取消</button>
+      <button class="btn" data-act="ok" type="button">确定</button>
+    </div>
+  `, () => {
+    const code = $("nwCode").value.trim();
+    if(!code){ toast("请填写款号"); return; }
+    const colors = $("nwColors").value.split(/[,，、;；\s]+/).map(s => s.trim()).filter(Boolean);
+    snapshot("新增款号");
+    const st = ensureStyle(code, null);
+    colors.forEach(c => { if(!st.colors.some(x => low(x) === low(c))) st.colors.push(c); });
+    closeModal(); save(); renderAll(); toast("款号 " + st.code + " 已建档");
+  });
+}
+
+/* ============================================================
+   导出
+   ============================================================ */
+function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function download(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function q(s){ const v = String(s == null ? "" : s); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
+
+function exportCsv(){
+  const groups = buildGroups();
+  if(!groups.length){ toast("暂无可导出的库存"); return; }
+  const withTotal = $("withTotal").checked;
+  const head = withTotal ? ["款号","颜色","尺码","数量","款号合计"] : ["款号","颜色","尺码","数量"];
+  const lines = [head.map(q).join(",")];
+  groups.forEach(g => {
+    let firstOfCode = true;
+    g.colors.forEach(c => {
+      c.rows.forEach((it, i) => {
+        const row = [firstOfCode ? it.code : "", i === 0 ? (it.color || "") : "", it.size || "", it.qty];
+        if(withTotal) row.push(firstOfCode ? g.total : "");
+        lines.push(row.map(q).join(","));
+        firstOfCode = false;
+      });
+    });
+  });
+  download(new Blob(["\uFEFF" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"}), "库存统计_" + today() + ".csv");
+  toast("CSV 已导出（尺码已从小到大排好）");
+}
+
+function exportExcel(){
+  const groups = buildGroups();
+  if(!groups.length){ toast("暂无可导出的库存"); return; }
+  const cell = 'style="border:1px solid #999;padding:6px 10px;text-align:center;vertical-align:middle;mso-number-format:\'\\@\'"';
+  const head = 'style="border:1px solid #999;padding:6px 10px;text-align:center;font-weight:bold;background:#efefef"';
+  let t = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">'
+        + '<style>td{font-family:"微软雅黑";font-size:11pt}</style></head><body>'
+        + '<table border="1" cellspacing="0" cellpadding="0" style="border-collapse:collapse">';
+  t += `<tr><td colspan="5" style="font-size:14pt;font-weight:bold;text-align:center;padding:8px 0;border:none">库存统计表（${today()}）</td></tr>`;
+  t += "<tr>" + ["款号","颜色","尺码","数量","款号合计"].map(h => `<td ${head}>${h}</td>`).join("") + "</tr>";
+  let grand = 0;
+  groups.forEach(g => {
+    let rowIdx = 0;
+    g.colors.forEach(c => {
+      c.rows.forEach((it, i) => {
+        t += "<tr>";
+        if(rowIdx === 0){ t += `<td rowspan="${g.rows}" ${cell}>${esc(it.code)}</td>`; }
+        if(i === 0){ t += `<td rowspan="${c.rows.length}" ${cell}>${esc(it.color || "—")}</td>`; }
+        t += `<td ${cell}>${esc(it.size || "—")}</td><td ${cell}>${it.qty}</td>`;
+        if(rowIdx === 0){ t += `<td rowspan="${g.rows}" ${cell}><b>${g.total}</b></td>`; }
+        t += "</tr>";
+        rowIdx++;
+      });
+    });
+    grand += g.total;
+  });
+  t += `<tr><td ${head}>总计</td><td ${head}>${groups.length} 个款号</td><td ${head}></td><td ${head}>${grand}</td><td ${head}></td></tr>`;
+  t += "</table></body></html>";
+  download(new Blob(["\uFEFF" + t], {type:"application/vnd.ms-excel;charset=utf-8"}), "库存统计_" + today() + ".xls");
+  toast("Excel 已导出（款号、颜色已合并单元格）");
+}
+
+function copyTable(){
+  const groups = buildGroups();
+  if(!groups.length){ toast("暂无可复制的库存"); return; }
+  const lines = ["款号\t颜色\t尺码\t数量\t款号合计"];
+  groups.forEach(g => {
+    let first = true;
+    g.colors.forEach(c => {
+      c.rows.forEach((it, i) => {
+        lines.push([first ? it.code : "", i === 0 ? (it.color || "") : "", it.size || "", it.qty, first ? g.total : ""].join("\t"));
+        first = false;
+      });
+    });
+  });
+  const text = lines.join("\n");
+  const done = () => toast("已复制，可粘到 Excel / 微信");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(() => { $("bkText").value = text; toast("复制失败，已填入下方文本框"); });
+  }else{
+    $("bkText").value = text; toast("已填入下方文本框，手动复制即可");
+  }
+}
+
+/* ---- 修改款号（可合并到已有款号） ---- */
+function openRenameStyle(oldCode){
+  const st = findStyle(oldCode);
+  if(!st) return;
+  const colors = st.colors.length;
+  const rows = DB.items.filter(it => low(it.code) === low(st.code)).length;
+  openModal(`
+    <h3>修改款号</h3>
+    <div class="mfield">
+      <label>原款号</label>
+      <input type="text" value="${esc(st.code)}" disabled>
+      <div class="hint">该款现有 ${colors} 个颜色、${rows} 条库存记录</div>
+    </div>
+    <div class="mfield">
+      <label>改成新款号</label>
+      <input type="text" id="rnCode" value="${esc(st.code)}" autocomplete="off">
+      <div class="hint">填库里已有的款号会直接合并：颜色并过去、同名同色同码的库存自动累加，不会丢数据。</div>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="cancel" type="button">取消</button>
+      <button class="btn" data-act="ok" type="button">确定</button>
+    </div>
+  `, () => {
+    const next = $("rnCode").value.trim();
+    if(!next){ toast("请输入新款号"); return; }
+    if(low(next) === low(st.code)){ closeModal(); return; }
+
+    const target = findStyle(next);
+    snapshot("修改款号");
+
+    if(target && target !== st){
+      st.colors.forEach(c => { if(!target.colors.some(x => low(x) === low(c))) target.colors.push(c); });
+      DB.items.forEach(it => { if(low(it.code) === low(st.code)) it.code = target.code; });
+      DB.styles = DB.styles.filter(s => s !== st);
+      const merged = [];
+      DB.items.forEach(it => {
+        const hit = merged.find(x => low(x.code) === low(it.code) && low(x.color) === low(it.color) && low(x.size) === low(it.size));
+        if(hit) hit.qty += it.qty; else merged.push(it);
+      });
+      DB.items = merged;
+      closeModal(); save(); renderAll(); toast(`已合并到 ${target.code}`);
+    }else{
+      st.code = next;
+      DB.items.forEach(it => { if(low(it.code) === low(oldCode)) it.code = next; });
+      closeModal(); save(); renderAll(); toast(`款号已改为 ${next}`);
+    }
+  });
+}
+
+/* ---- 整理款号：把「8039白色」拆成 8039 + 白色 ---- */
+function tidyCodes(){
+  const targets = DB.styles.map(s => ({ s, raw: s.code })).filter(x => splitCodeColor(x.raw).color);
+  if(!targets.length){ toast("款号里没有识别到颜色，无需整理"); return; }
+  const preview = targets.slice(0, 5).map(x => {
+    const r = splitCodeColor(x.raw);
+    return `${x.raw} → ${r.code} / ${r.color}`;
+  }).join("；");
+  if(!confirm(`发现 ${targets.length} 个款号的颜色粘在了款号上，例如：\n${preview}\n\n要拆成「款号 + 颜色」吗？同款会自动合并，不会丢库存。`)) return;
+
+  snapshot("整理款号颜色");
+  targets.forEach(({ s, raw }) => {
+    const r = splitCodeColor(raw);
+    if(!r.color) return;
+    let st = DB.styles.find(x => x !== s && low(x.code) === low(r.code));
+    if(st){
+      if(!st.colors.some(c => low(c) === low(r.color))) st.colors.push(r.color);
+      s.colors.forEach(c => { if(!st.colors.some(x => low(x) === low(c))) st.colors.push(c); });
+      DB.items.forEach(it => { if(low(it.code) === low(raw)) it.code = st.code; });
+      DB.styles = DB.styles.filter(x => x !== s);
+    }else{
+      s.code = r.code;
+      if(!s.colors.some(c => low(c) === low(r.color))) s.colors.push(r.color);
+      DB.items.forEach(it => { if(low(it.code) === low(raw)) it.code = r.code; });
+    }
+  });
+  dedupeItems();
+  save(); renderAll(); toast(`已整理 ${targets.length} 个款号`);
+}
+
+/* ---- 清空全部款号（带二次确认） ---- */
+function confirmClearLib(){
+  if(!DB.styles.length){ toast("款号库已经是空的"); return; }
+  const colorN = DB.styles.reduce((n, s) => n + s.colors.length, 0);
+  const rows = DB.items.length;
+  const total = DB.items.reduce((n, it) => n + it.qty, 0);
+  openModal(`
+    <h3>确定清空款号库？</h3>
+    <p style="font-size:13.5px;color:#646a73;line-height:1.75">
+      将删除全部 <b>${DB.styles.length}</b> 个款号、<b>${colorN}</b> 个颜色，
+      以及它们对应的 <b>${rows}</b> 条库存明细（共 <b>${total}</b> 件）。<br>
+      清空后仍可点「撤销上一步」找回。
+    </p>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="cancel" type="button">取消</button>
+      <button class="btn out" data-act="ok" type="button">确认清空</button>
+    </div>
+  `, () => {
+    snapshot("清空款号库");
+    DB.styles = [];
+    DB.items = [];
+    closeModal(); save(); renderAll(); toast("款号库已清空");
+  });
+}
+
+/* ============================================================
+   备份
+   ============================================================ */
+function backupObj(){ return { v:2, t:Date.now(), styles:DB.styles, sizes:DB.sizes, items:DB.items }; }
+function applyBackup(d){ DB = normalizeDB(d); save(); renderAll(); }
+function exportBackup(){
+  download(new Blob([JSON.stringify(backupObj(), null, 2)], {type:"application/json;charset=utf-8"}), "库存备份_" + today() + ".json");
+  toast("备份已导出，可发到其他设备");
+}
+function importBackupFile(e){
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try{
+      const d = JSON.parse(ev.target.result);
+      if(!confirm("导入会覆盖当前本机的库存和款号库，确定继续？")) return;
+      snapshot("导入备份");
+      applyBackup(d); toast("备份导入成功");
+    }catch(err){ toast("文件无效，不是本工具的备份"); }
+  };
+  r.readAsText(f); e.target.value = "";
+}
+function b64Enc(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+function b64Dec(s){ return JSON.parse(decodeURIComponent(escape(atob(String(s).trim())))); }
+function copyBackup(){
+  const str = b64Enc(backupObj());
+  const done = () => toast("备份文本已复制，可直接发送");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(str).then(done).catch(() => { $("bkText").value = str; toast("复制失败，请手动复制文本框内容"); });
+  }else{
+    $("bkText").value = str; toast("已填入文本框，手动复制即可");
+  }
+}
+function importBackupText(){
+  const s = $("bkText").value.trim();
+  if(!s){ toast("请先粘贴备份文本"); return; }
+  try{
+    const d = b64Dec(s);
+    if(!confirm("导入会覆盖当前本机的库存和款号库，确定继续？")) return;
+    snapshot("导入备份");
+    applyBackup(d); $("bkText").value = ""; toast("文本备份导入成功");
+  }catch(err){ toast("备份文本无效，核对是否复制完整"); }
+}
+
+/* ---- 清空全部（带二次确认） ---- */
+function confirmClearAll(){
+  const kinds = DB.items.length;
+  const total = DB.items.reduce((n,it) => n + it.qty, 0);
+  if(!DB.styles.length && !kinds){ toast("暂无数据可清空"); return; }
+
+  openModal(`
+    <h3>确定清空全部？</h3>
+    <p style="font-size:13.5px;color:#646a73;line-height:1.75">
+      将要删除 <b>${DB.styles.length}</b> 个款号、<b>${kinds}</b> 条库存明细，共 <b>${total}</b> 件。<br>
+      清空后仍可点「撤销上一步」找回。
+    </p>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="cancel" type="button">取消</button>
+      <button class="btn out" data-act="ok" type="button">确认清空</button>
+    </div>
+  `, () => {
+    snapshot("清空全部");
+    DB = { v:2, styles:[], sizes:DEFAULT_SIZES.slice(), items:[] };
+    closeModal(); save(); renderAll(); toast("已清空全部数据");
+  });
+}
+
+/* ============================================================
+   其他事件
+   ============================================================ */
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+$("codeInput").addEventListener("input", () => { updateColorTip(); });
+$("sizeAddOk").onclick = () => {
+  const v = $("sizeAddInput").value.trim();
+  if(!v){ toast("请输入尺码"); return; }
+  if(ensureSize(v)) save();
+  UI.size = v;
+  renderSizeChips();
+  $("sizeAddWrap").classList.add("hidden");
+};
+$("sizeAddInput").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); $("sizeAddOk").click(); } });
+
+$("inBtn").onclick = doIn;
+$("outBtn").onclick = doOut;
+$("qtyInput").addEventListener("keydown", e => { if(e.key === "Enter") doIn(); });
+$("searchInput").oninput = renderTable;
+$("csvBtn").onclick = exportCsv;
+$("xlsBtn").onclick = exportExcel;
+$("copyBtn").onclick = copyTable;
+$("undoBtn").onclick = undo;
+$("batchBtn").onclick = openBatchImport;
+$("addOneBtn").onclick = openAddOne;
+$("tidyBtn").onclick = tidyCodes;
+$("libClearBtn").onclick = confirmClearLib;
+$("libSearch").addEventListener("input", renderLib);
+$("bkFileBtn").onclick = exportBackup;
+$("bkImportBtn").onclick = () => $("bkFile").click();
+$("bkFile").addEventListener("change", importBackupFile);
+$("bkCopyBtn").onclick = copyBackup;
+$("bkTextImportBtn").onclick = importBackupText;
+$("clearBtn").onclick = () => {
+  if(!confirm("确定清空全部库存和款号库？清空后可以点「撤销上一步」找回。")) return;
+  snapshot("清空全部");
+  DB = { v:2, styles:[], sizes:DEFAULT_SIZES.slice(), items:[] };
+  save(); renderAll(); toast("已清空");
+};
+$("detailClearBtn").onclick = confirmClearAll;
+
+/* ===== 试用 / 授权锁（本地版） ===== */
+const LIC_KEY = "kucun_license_v1";
+const FP_KEY  = "kucun_fp_v3";
+const MY_PRODUCT = 2;          // 1=货号收货统计工具  2=库存统计工具  0=通用码（老码，两个都能用）
+const TRIAL_DAYS = 7;          // 免费试用天数
+const DAY = 24*3600*1000;
+const MAX_DEVICE = 2;          // 一码最多绑定设备数
+const PLANS = [30,60,90,180,360]; // 可选套餐天数
+const CODE_POOL = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+const POOL_IDX  = "ABCDE";     // 套餐序号 0..4 对应字符
+
+/* ===== 新码型 HQ：到期日写死在码里，清缓存/换设备都不会重置时钟 ===== */
+const LIC_SECRET = "hh-2026-lic-7f3a91c5d0b84e62";   // 必须与卖家后台一致，改了会导致新码全部无效
+const CODE_BLACKLIST = [];   // 作废码指纹（卖家后台「作废此码」生成后，用后台一键写进这里）
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const CODE_EPOCH = new Date(2024,0,1).getTime();     // 码内日期的起算点
+function b32Enc(bytes){
+  let bits=0, val=0, out="";
+  for(const b of bytes){ val=(val<<8)|b; bits+=8; while(bits>=5){ out+=B32[(val>>>(bits-5))&31]; bits-=5; } }
+  if(bits>0) out+=B32[(val<<(5-bits))&31];
+  return out;
+}
+function b32Dec(str){
+  let bits=0, val=0; const out=[];
+  for(const ch of str){ const i=B32.indexOf(ch); if(i<0) return null; val=(val<<5)|i; bits+=5; if(bits>=8){ out.push((val>>>(bits-8))&255); bits-=8; } }
+  return out;
+}
+function mac32(str, seed){
+  let h=(seed^0x811c9dc5)>>>0;
+  for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i)&255; h=Math.imul(h,0x01000193)>>>0; h^=h>>>13; }
+  h=Math.imul(h^(h>>>16),0x45d9f3b)>>>0; h^=h>>>16;
+  return h>>>0;
+}
+function hx8(n){ return ("00000000"+n.toString(16)).slice(-8); }
+function normLicCode(code){ return String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,""); }
+function fmtLicCode(code){ return normLicCode(code).replace(/(.{4})/g,"$1-").replace(/-$/,""); }
+function codeHash(code){ const t=normLicCode(code); return hx8(mac32(t,0x1234abcd))+hx8(mac32(t+"|h",0x9e3779b9)); }
+function signBody(body){
+  const a=mac32(LIC_SECRET+"|"+body,0x1b873593), b=mac32(body+"|"+LIC_SECRET+"|2",0x85ebca6b);
+  return b32Enc([(a>>>24)&255,(a>>>16)&255,(a>>>8)&255,a&255,(b>>>24)&255,(b>>>16)&255,(b>>>8)&255,b&255]);
+}
+function dayIdxOf(ts){ return Math.floor((ts-CODE_EPOCH)/DAY); }
+function dayTsByIdx(i){ return CODE_EPOCH + i*DAY + (DAY-1); }
+
+/* ===== 打散码 HK：每码自带随机序号，其余字节用它派生的密钥流加密，外观毫无规律 ===== */
+function scrKs(sn){
+  const a=mac32(LIC_SECRET+"|K"+sn,0x2f9a1b3d), b=mac32("K"+sn+"|"+LIC_SECRET,0x6d3e7a51);
+  return [(a>>>24)&255,(a>>>16)&255,(a>>>8)&255,a&255,(b>>>24)&255,(b>>>16)&255,(b>>>8)&255,b&255];
+}
+function hkPack(plain, sn){          // 6 字节明文 + 序号 → 8 字节
+  const k=scrKs(sn), out=[(sn>>>8)&255,sn&255];
+  for(let i=0;i<6;i++) out.push(plain[i]^k[i]);
+  return out;
+}
+function hkUnpack(b){                // 8 字节 → {plain, sn}
+  if(!b || b.length<8) return null;
+  const sn=(b[0]<<8)|b[1], k=scrKs(sn), plain=[];
+  for(let i=0;i<6;i++) plain.push(b[2+i]^k[i]);
+  return {plain, sn};
+}
+/* ===== 授权记录签名：手改 localStorage 里的到期日会直接失效 ===== */
+const LIC_V_KEY = "huohao_lic_vs1";   // 签名标记，与记录里的 v 交叉校验（单独删一个都会被判篡改）
+function licSign(o){
+  const s=[o.code||"", o.expireAt||0, o.firstOpen||0, o.days||0, o.team?1:0,
+           o.maxSeen||0, (o.devices||[]).join(",")].join("|");
+  return hx8(mac32(LIC_SECRET+"|LS"+s,0x27d4eb2f))+hx8(mac32("LS"+s+"|"+LIC_SECRET,0x165667b1));
+}
+function licMark(){ return "V"+hx8(mac32(String(Math.random())+String(Date.now())+LIC_SECRET,0x5f3759df)); }
+
+function getLicense(){
+  let l; try{ l=JSON.parse(localStorage.getItem(LIC_KEY)||"{}"); }catch(e){ return {}; }
+  if(!l || typeof l!=="object") return {};
+  const mk = localStorage.getItem(LIC_V_KEY);
+  if(mk){
+    if(l.v!==mk || l.sig!==licSign(l)) l._bad = true;   // 记录被改过（手改到期日会走这里）
+  }else if(l.v || l.sig){
+    l._bad = true;                                       // 标记被删，但记录里还留着签名信息
+  }else if(Object.keys(l).length){
+    /* 升级前的旧记录（本机还没启用签名）：只有"到期日来自有效码"或"还没有到期日（试用中）"才认，
+       避免有人拼一条"很久以后到期"的旧格式记录 */
+    if(!l.expireAt || (l.code && parseCode(l.code))) l._migrate = true; else l._bad = true;
+  }
+  return l;
+}
+function saveLicense(l){
+  try{
+    let mk = localStorage.getItem(LIC_V_KEY);
+    if(!mk){ mk = licMark(); localStorage.setItem(LIC_V_KEY, mk); }
+    delete l._bad; delete l._migrate;
+    l.v = mk; l.sig = licSign(l);
+    localStorage.setItem(LIC_KEY, JSON.stringify(l));
+    if(l.firstOpen && l.firstOpen!==LIC_MIRRORED){    // 试用起点写进 4 处冗余存储
+      LIC_MIRRORED = l.firstOpen;
+      writeTrialAnchor(TRIAL_ANCHOR ? Math.min(TRIAL_ANCHOR, l.firstOpen) : l.firstOpen);
+    }
+  }catch(e){}
+}
+/* ===== 时间校验：联网时以网站服务器时间为准；本机时间往回拨即判定异常 ===== */
+let SRV_OFFSET = 0;    // 服务器时间 - 本机时间（毫秒）
+let SRV_OK = false;
+function nowT(){ return Date.now() + SRV_OFFSET; }
+function syncServerClock(){
+  if(!(location.protocol==="http:"||location.protocol==="https:")) return Promise.resolve(false);
+  return fetch("./?ts="+Math.random().toString(36).slice(2),{method:"HEAD",cache:"no-store"})
+    .then(r=>{
+      const d=r.headers.get("date"); if(!d) return false;
+      const t=Date.parse(d); if(!isFinite(t)) return false;
+      SRV_OFFSET = t - Date.now(); SRV_OK = true; return true;
+    }).catch(()=>false);
+}
+/* 本机设备指纹：浏览器内生成一次的随机串，随备份短码一起迁移 */
+function getFingerprint(){
+  let fp = localStorage.getItem(FP_KEY);
+  if(!fp){
+    fp = "D" + Array.from({length:12},()=>CODE_POOL[Math.floor(Math.random()*CODE_POOL.length)]).join("");
+    try{ localStorage.setItem(FP_KEY, fp); }catch(e){}
+  }
+  return fp;
+}
+/* ===== 试用起点锚点：同一个时间戳写进 4 处互不相干的存储 =====
+   localStorage / cookie / IndexedDB / Cache Storage 各自独立，
+   只清"缓存"、只清 localStorage、只清 cookie，都拿不到"重置试用"的效果；
+   恢复时取 4 处里最早的时间，所以把某处改成"今天"也没用。 */
+const TRIAL_ANCHOR_KEY = "kc_trial_anchor";
+const TRIAL_DB = "kc_vault", TRIAL_STORE = "kv";
+const TRIAL_CACHE = "kc-vault-v1";      // sw.js 激活时会跳过这个缓存，不会被版本升级清掉
+let TRIAL_ANCHOR = null;
+let LIC_MIRRORED = null;
+function anchorCookieGet(){
+  try{
+    const m=document.cookie.match(new RegExp("(?:^|;\\s*)"+TRIAL_ANCHOR_KEY+"=([^;]+)"));
+    return m?Number(decodeURIComponent(m[1])):null;
+  }catch(e){ return null; }
+}
+function anchorCookieSet(v){
+  try{
+    const secure = location.protocol==="https:" ? ";Secure" : "";
+    document.cookie = TRIAL_ANCHOR_KEY+"="+v+";path=/;max-age="+(400*86400)+";SameSite=Lax"+secure;
+  }catch(e){}
+}
+function anchorDbOpen(){
+  return new Promise(res=>{
+    try{
+      const r=indexedDB.open(TRIAL_DB,1);
+      r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains(TRIAL_STORE)) r.result.createObjectStore(TRIAL_STORE); };
+      r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);
+    }catch(e){ res(null); }
+  });
+}
+async function anchorIdbGet(){
+  try{
+    const db=await anchorDbOpen(); if(!db) return null;
+    return await new Promise(res=>{
+      const q=db.transaction(TRIAL_STORE).objectStore(TRIAL_STORE).get(TRIAL_ANCHOR_KEY);
+      q.onsuccess=()=>res(Number(q.result)||null); q.onerror=()=>res(null);
+    });
+  }catch(e){ return null; }
+}
+async function anchorIdbSet(v){
+  try{
+    const db=await anchorDbOpen(); if(!db) return;
+    await new Promise(res=>{
+      const tx=db.transaction(TRIAL_STORE,"readwrite");
+      tx.objectStore(TRIAL_STORE).put(v,TRIAL_ANCHOR_KEY);
+      tx.oncomplete=res; tx.onerror=res;
+    });
+  }catch(e){}
+}
+async function anchorCacheGet(){
+  try{
+    const c=await caches.open(TRIAL_CACHE);
+    const r=await c.match("/__"+TRIAL_ANCHOR_KEY);
+    return r?Number(await r.text())||null:null;
+  }catch(e){ return null; }
+}
+async function anchorCacheSet(v){
+  try{
+    const c=await caches.open(TRIAL_CACHE);
+    await c.put("/__"+TRIAL_ANCHOR_KEY, new Response(String(v),{headers:{"content-type":"text/plain"}}));
+  }catch(e){}
+}
+async function writeTrialAnchor(v){
+  const ts=Number(v)||0; if(!ts) return;
+  TRIAL_ANCHOR = TRIAL_ANCHOR ? Math.min(TRIAL_ANCHOR, ts) : ts;
+  try{ localStorage.setItem(TRIAL_ANCHOR_KEY, String(ts)); }catch(e){}
+  anchorCookieSet(ts);
+  await anchorIdbSet(ts);
+  await anchorCacheSet(ts);
+}
+async function collectTrialAnchors(){
+  const list=[];
+  const push=v=>{ const n=Number(v); if(n && isFinite(n) && n>0) list.push(n); };
+  try{ push(localStorage.getItem(TRIAL_ANCHOR_KEY)); }catch(e){}
+  push(anchorCookieGet());
+  push(await anchorIdbGet());
+  push(await anchorCacheGet());
+  return list;
+}
+/* 启动时把 4 处与授权记录里的 firstOpen 对齐：取最早的时间，防止"清一处 = 重新试用" */
+async function reconcileTrialAnchor(){
+  const lic=getLicense();
+  const list=await collectTrialAnchors();
+  if(lic.firstOpen) list.push(lic.firstOpen);
+  if(!list.length) return false;
+  const earliest=Math.min.apply(null,list);
+  TRIAL_ANCHOR=earliest;
+  let changed=false;
+  if(!lic.firstOpen || lic.firstOpen>earliest){
+    lic.firstOpen=earliest;
+    if(!lic.maxSeen || lic.maxSeen<earliest) lic.maxSeen=earliest;
+    saveLicense(lic); changed=true;
+  }
+  await writeTrialAnchor(earliest);
+  return changed;
+}
+function isLocked(){
+  const lic = getLicense();
+  const now = nowT();
+  isLocked.why = "";
+  if(lic._bad){ isLocked.why="tamper"; return true; }   // 授权记录被改过：直接锁，重输真码即恢复
+  if(lic._migrate) saveLicense(lic);                    // 旧版记录一次性补签名
+  if(lic.code && CODE_BLACKLIST.indexOf(codeHash(lic.code))>=0){ isLocked.why="revoked"; return true; }  // 码已作废
+  if(lic.product && lic.product!==MY_PRODUCT && lic.product!==0){ isLocked.why="foreign"; return true; }  // 另一个工具的码
+  if(lic.maxSeen && now < lic.maxSeen - DAY){ isLocked.why="clock"; return true; }   // 本机时间被往回拨
+  const seen = Math.max(now, lic.maxSeen||0);   // 见过的最晚时间：冻住时间也停在这一刻
+  const touch = ()=>{ if(now > (lic.maxSeen||0) + 3600*1000){ lic.maxSeen = now; saveLicense(lic); } };
+  if(lic.expireAt && seen < lic.expireAt){ touch(); return false; }   // 已授权且未到期
+  if(!lic.firstOpen){ lic.firstOpen = now; lic.maxSeen = now; saveLicense(lic); return false; } // 首次打开记时间
+  return seen > (lic.firstOpen + TRIAL_DAYS*DAY);
+}
+function lockGuard(){
+  if(isLocked()){ toast(isLocked.why==="clock" ? "设备时间异常，请把手机时间设为自动校准"
+                      : isLocked.why==="tamper" ? "授权记录异常，请重新输入解锁码激活"
+                      : isLocked.why==="foreign" ? "这是另一个工具的解锁码，请用库存统计工具的码"
+                      : "已到期，请联系商家续费解锁"); return true; }
+  return false;
+}
+/* 旧版绝对时间码：KH-<base64(到期时间戳)>-<时间戳位数>（兼容已发出的旧码） */
+function makeCode(expireAt){
+  const payload = String(expireAt);
+  const b64 = btoa(unescape(encodeURIComponent(payload))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  return "KH-" + b64 + "-" + payload.length;
+}
+/* 旧版天数码：KN-<base64("D"+天数)>-<长度>（兼容已发出的旧码） */
+function makeDayCode(days){
+  const payload = "D" + days;
+  const b64 = btoa(unescape(encodeURIComponent(payload))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  return "KN-" + b64 + "-" + payload.length;
+}
+/* 统一解析：返回 {kind:"dur",days} / {kind:"abs",ts}，无效返回 null */
+function teamCheck(str){
+  let h=0;
+  for(let i=0;i<str.length;i++){ h=(h*131 + str.charCodeAt(i)) & 0x7fffffff; }
+  let out="";
+  for(let i=0;i<4;i++){ out += CODE_POOL[(h >> (i*5)) % CODE_POOL.length]; }
+  return out;
+}
+const TEAM_DAYS = 365;
+function parseCode(code){
+  const raw = (code||"").trim();
+  parseCode.revoked = false;
+  /* 新码型（28 位，忽略大小写/空格/横杠，以 H 开头）：到期日写在码里 */
+  const flat = normLicCode(raw);
+  if(flat.length===28 && flat[0]==="H"){
+    if(CODE_BLACKLIST.indexOf(codeHash(flat))>=0){ parseCode.revoked=true; return null; }
+    const body=flat.slice(2,15), sig=flat.slice(15);
+    if(signBody(body)!==sig) return null;
+    const bb=b32Dec(body);
+    if(!bb || bb.length<8) return null;
+    /* HK 打散码：序号在前，其余字节被密钥流异或；第 2 位由序号决定 */
+    const hb=hkUnpack(bb);
+    if(hb && hb.plain[0]===0xA2 && flat[1]===B32[(hb.sn>>>8)&7]){
+      const days=(hb.plain[2]<<8)|hb.plain[3], ei=(hb.plain[4]<<8)|hb.plain[5];
+      const ts=dayTsByIdx(ei);
+      if(!isFinite(ts) || ts<=Date.now()) return null;
+      const kb=hb.plain[1], prod=(kb>>2)&3;
+      return {kind: (kb&1)?"team":"abs", days:days, ts:ts, from:"HK", sn:hb.sn, product:prod};
+    }
+    /* HQ 旧码型（已发出去的继续认） */
+    if(bb[0]===0xA1){
+      const days=(bb[2]<<8)|bb[3], ei=(bb[4]<<8)|bb[5];
+      const ts=dayTsByIdx(ei);
+      if(!isFinite(ts) || ts<=Date.now()) return null;
+      return {kind: bb[1]===1?"team":"abs", days:days, ts:ts, from:"HQ", product:0};
+    }
+    return null;
+  }
+  code = raw;   // 旧码区分大小写，保持原样
+  if(CODE_BLACKLIST.indexOf(codeHash(code))>=0){ parseCode.revoked=true; return null; }
+  /* 团队码：TM-XXXXXXXX-XXXX，不限设备，有效期 365 天（可续期） */
+  let tm = code.match(/^TM-([A-Za-z0-9]{8})-([A-Za-z0-9]{4})$/);
+  if(tm){
+    if(teamCheck(tm[1]) !== tm[2]) return null;
+    return {kind:"team"};
+  }
+  // 新版 V3 18 位码
+  let m = code.match(/^V3([A-E])([A-Za-z0-9])[A-Za-z0-9\-]{14}$/);
+  if(m){
+    const idxC=m[1], chk=m[2];
+    const idx=POOL_IDX.indexOf(idxC);
+    if(idx<0) return null;
+    const expect=CODE_POOL[(idxC.charCodeAt(0) ^ 42) % CODE_POOL.length];
+    if(chk!==expect) return null;
+    return {kind:"dur", days:PLANS[idx]};
+  }
+  m = code.match(/^KN-([A-Za-z0-9\-_]+)-(\d+)$/);
+  if(m){
+    try{
+      let b = m[1].replace(/-/g,"+").replace(/_/g,"/");
+      while(b.length%4) b += "=";
+      const raw = decodeURIComponent(escape(atob(b)));
+      if(Number(m[2]) !== raw.length || raw[0] !== "D") return null;
+      const days = Number(raw.slice(1));
+      if(!isFinite(days) || days<=0 || days>3650) return null;
+      return {kind:"dur", days:days};
+    }catch(e){ return null; }
+  }
+  m = code.match(/^KH-([A-Za-z0-9\-_]+)-(\d+)$/);
+  if(!m) return null;
+  try{
+    let b = m[1].replace(/-/g,"+").replace(/_/g,"/");
+    while(b.length%4) b += "=";
+    const ts = decodeURIComponent(escape(atob(b)));
+    if(Number(m[2]) !== ts.length) return null;
+    const n = Number(ts);
+    if(!isFinite(n) || n <= Date.now()) return null;
+    return {kind:"abs", ts:n};
+  }catch(e){ return null; }
+}
+
+
+/* ===== 本工具的锁屏 / 授权读写（与货号工具同一套码，产品位区分） ===== */
+function applyLock(){
+  const box = $("lockMask");
+  if(!box) return;
+  const lock = isLocked();
+  box.style.display = lock ? "flex" : "none";
+  const ids = ["codeInput","colorInput","qtyInput","inBtn","outBtn","sizeAddOk","detailClearBtn",
+               "libClearBtn","batchBtn","addOneBtn","tidyBtn","bkImportBtn","bkTextImportBtn",
+               "clearBtn","undoBtn","bkCopyBtn","bkFileBtn","xlsBtn","csvBtn","copyBtn",
+               "licInput","licBtn"];
+  ids.forEach(id => { const el = $(id); if(el) el.disabled = lock; });
+  if(lock){
+    const h = box.querySelector("h3");
+    if(h) h.textContent = (isLocked.why==="foreign") ? "解锁码不属于本工具"
+                     : (isLocked.why==="tamper") ? "授权记录异常，请重新输入解锁码"
+                     : (isLocked.why==="clock") ? "设备时间异常" : "使用期限已到期";
+  }
+}
+function activateCode(raw, msgEl){
+  const set = t => { if(msgEl) msgEl.textContent = t; };
+  raw = (raw||"").trim();
+  if(!raw){ set("先粘贴解锁码"); return false; }
+  const lic0 = getLicense();
+  if(lic0.maxSeen && nowT() < lic0.maxSeen - DAY){
+    set("设备时间异常：时间比上次使用早了。请先把日期时间设为「自动」，再回来解锁。");
+    return false;
+  }
+  const res = parseCode(raw);
+  if(!res){ set(parseCode.revoked ? "此码已停用，请联系商家换新码" : "解锁码无效或已过期，核对后重试"); return false; }
+  if(res.product && res.product !== MY_PRODUCT && res.product !== 0){
+    set("这是货号收货统计工具的码，请用库存统计工具的码（或通用码）");
+    return false;
+  }
+  const lic = getLicense();
+  const now = nowT(), fp = getFingerprint();
+  lic.devices = Array.isArray(lic.devices) ? lic.devices : [];
+  const isTeam = (res.kind === "team");
+  if(!isTeam && !lic.devices.includes(fp) && lic.devices.length >= MAX_DEVICE){
+    set("此码已绑定 " + MAX_DEVICE + " 台设备，请联系商家重置名额");
+    return false;
+  }
+  if(!lic.devices.includes(fp)) lic.devices.push(fp);
+  const cur = (lic.expireAt && lic.expireAt > now) ? lic.expireAt : now;
+  if(res.from === "HQ" || res.from === "HK"){
+    lic.expireAt = res.ts; lic.days = res.days; lic.team = isTeam;
+  }else if(isTeam){
+    lic.expireAt = cur + TEAM_DAYS*DAY; lic.days = TEAM_DAYS; lic.team = true;
+  }else{
+    lic.expireAt = (res.kind === "dur") ? cur + res.days*DAY : res.ts;
+    lic.days = (res.kind === "dur") ? res.days : null; lic.team = false;
+  }
+  lic.product = res.product || 0;
+  lic.code = (res.from === "HQ" || res.from === "HK") ? fmtLicCode(raw) : raw;
+  lic.maxSeen = Math.max(lic.maxSeen||0, now);
+  if(!lic.firstOpen) lic.firstOpen = now;
+  saveLicense(lic);
+  set("");
+  applyLock(); renderLicInfo();
+  const d = Math.ceil((lic.expireAt - now)/DAY);
+  toast("激活成功，剩余 " + d + " 天");
+  return true;
+}
+function renderLicInfo(){
+  const box = $("licInfo");
+  if(!box) return;
+  const lic = getLicense(), now = nowT();
+  const fd = ts => { const d = new Date(ts); const p = n => n<10?"0"+n:""+n;
+    return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); };
+  let html = "";
+  if(lic.expireAt && now < lic.expireAt){
+    const left = Math.ceil((lic.expireAt - now)/DAY);
+    html = '已激活 · 到期 <b>' + fd(lic.expireAt) + '</b> · 剩 ' + left + ' 天' + (lic.team ? '（团队码）' : '');
+    if(lic.code) html += '<br><span style="color:#7b848c;font-size:12px">本机解锁码：' + esc(lic.code) + '</span>';
+  }else{
+    const start = lic.firstOpen || now;
+    const left = Math.max(0, Math.ceil((start + TRIAL_DAYS*DAY - now)/DAY));
+    html = '免费试用中 · 起 ' + fd(start) + ' · 剩 <b>' + left + '</b> 天<br>'
+         + '<span style="color:#7b848c;font-size:12px">到期后数据都还在，输入解锁码即可继续用。</span>';
+  }
+  box.innerHTML = html;
+}
+$("licBtn").onclick = () => { if(activateCode($("licInput").value, $("licMsg"))) $("licInput").value = ""; };
+$("licInput").addEventListener("keydown", e => { if(e.key === "Enter") $("licBtn").click(); });
+$("unlockBtn").onclick = () => { if(activateCode($("unlockCode").value, $("lockMsg"))) $("unlockCode").value = ""; };
+$("unlockCode").addEventListener("keydown", e => { if(e.key === "Enter") $("unlockBtn").click(); });
+
+
+/* ===== 安装到桌面（PWA） ===== */
+let INSTALL_PROMPT = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); INSTALL_PROMPT = e; updateInstallState(); });
+window.addEventListener("appinstalled", () => { INSTALL_PROMPT = null; updateInstallState(); toast("已安装到桌面"); });
+function isStandaloneApp(){
+  try{ return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }catch(e){ return false; }
+}
+function updateInstallState(){
+  const el = $("installState"), btn = $("installBtn");
+  if(!el) return;
+  const online = location.protocol === "http:" || location.protocol === "https:";
+  const installed = isStandaloneApp();
+  let s;
+  if(!online){
+    s = "⚠ 现在是用本地文件打开的（地址以 file:// 开头），浏览器不允许安装。请先用线上网址打开，再回来点安装。";
+  }else if(installed){
+    s = "✅ 已从桌面图标打开，说明装好了。";
+  }else if(INSTALL_PROMPT){
+    s = "这个浏览器支持一键安装：点上面的「一键安装到桌面」，弹窗里选「安装」即可。";
+  }else{
+    s = "这个浏览器暂时没给安装弹窗。点「一键安装到桌面」会弹出检测结果和手动步骤。";
+  }
+  el.textContent = s;
+  if(btn){
+    btn.disabled = !online || installed;
+    btn.textContent = installed ? "已安装" : "一键安装到桌面";
+  }
+}
+async function installDiagnose(){
+  const rows = [];
+  const online = location.protocol === "https:" || location.protocol === "http:";
+  rows.push([online, "网址协议：" + location.protocol.replace(":","") + (location.protocol==="https:"?"（满足）":"（安装必须是 https）")]);
+  let mani = false, sw = false;
+  try{
+    const r = await fetch("manifest.webmanifest", {cache:"no-store"});
+    mani = r.ok;
+  }catch(e){}
+  rows.push([mani, "安装配置 manifest.webmanifest：" + (mani?"读到了":"没读到，多半是没上传这个文件")]);
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    sw = !!(reg && reg.active);
+  }catch(e){}
+  rows.push([sw, "离线缓存 sw.js：" + (sw?"已启用":"没启用（没上传 sw.js 或不是 https）")]);
+  rows.push([isStandaloneApp(), "当前是否从桌面图标打开：" + (isStandaloneApp()?"是":"不是")]);
+  const ua = navigator.userAgent;
+  const guess = /MicroMessenger/i.test(ua) ? "微信内置浏览器（装不了，先在浏览器打开）"
+    : /DingTalk|Lark|ByteDance|aweme|Doubao/i.test(ua) ? "App 内置浏览器（装不了，先在浏览器打开）"
+    : /iPhone|iPad/i.test(ua) ? "iPhone/iPad（只能用 Safari 的「添加到主屏幕」）"
+    : /Android/i.test(ua) ? "安卓手机" : "电脑浏览器";
+  rows.push([true, "当前浏览器：" + guess]);
+  return rows;
+}
+function installHelpHTML(rows){
+  const tag = ok => ok ? '<b style="color:#2e8b57">✓</b>' : '<b style="color:#c8483c">✗</b>';
+  return '<h3 style="margin:0 0 6px">安装检测</h3>'
+    + '<div style="font-size:13px;line-height:1.9;color:#4a5560">'
+    + rows.map(r => tag(r[0]) + " " + esc(r[1])).join("<br>")
+    + '</div>'
+    + '<div style="margin-top:10px;font-size:13px;line-height:1.9;color:#4a5560;border-top:1px dashed #e6e8ec;padding-top:10px">'
+    + '<b>安卓</b>：Chrome/Edge 右上「⋮」→ 安装应用 / 添加到主屏幕；华为、小米浏览器在菜单里找「添加到桌面」。<br>'
+    + '<b>iPhone</b>：必须 Safari 打开 → 分享 ⤴ → 添加到主屏幕。<br>'
+    + '<b>电脑</b>：Chrome/Edge 地址栏右侧的安装小图标，或「⋮ → 安装页面为应用」；都没有时用「⋮ → 更多工具 → 创建快捷方式」并勾「在窗口中打开」。'
+    + '</div>'
+    + '<div class="toolbar" style="justify-content:flex-end;margin-top:12px">'
+    + '<button class="btn ghost sm" type="button" data-install-close="1">知道了</button></div>';
+}
+function showInstallHelp(rows){
+  let box = document.getElementById("installHelpMask");
+  if(!box){
+    box = document.createElement("div");
+    box.id = "installHelpMask";
+    box.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,22,25,.62);display:flex;align-items:center;justify-content:center;padding:20px";
+    box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px 16px;max-width:360px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25)"><div id="installHelpBody"></div></div>';
+    document.body.appendChild(box);
+    box.addEventListener("click", e => {
+      if(e.target === box || (e.target.dataset && e.target.dataset.installClose)) box.remove();
+    });
+  }
+  document.getElementById("installHelpBody").innerHTML = installHelpHTML(rows);
+}
+$("installBtn").onclick = async () => {
+  if(INSTALL_PROMPT){
+    let ok = true, r = {};
+    try{ INSTALL_PROMPT.prompt(); r = await INSTALL_PROMPT.userChoice; }catch(e){ ok = false; }
+    INSTALL_PROMPT = null;
+    updateInstallState();
+    if(!ok){ showInstallHelp(await installDiagnose()); return; }   /* 浏览器拒绝了弹窗，直接给手动方案 */
+    if(r && r.outcome === "accepted") toast("正在安装…");
+    return;
+  }
+  showInstallHelp(await installDiagnose());
+};
+$("copyUrlBtn").onclick = () => {
+  const u = location.href.split("#")[0];
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(()=>toast("网址已复制")).catch(()=>toast(u));
+  else toast(u);
+};
+try{ updateInstallState(); }catch(e){}
+/* ---------- 启动 ---------- */
+(async function boot(){
+  try{ await reconcileTrialAnchor(); }catch(e){}
+  load();
+  renderAll();
+  applyLock();
+  renderLicInfo();
+  try{ await syncServerClock(); }catch(e){}
+  applyLock();
+  renderLicInfo();
+  /* 只有在线部署（http/https）才注册离线缓存；本地双击打开会静默跳过 */
+  try{
+    if(location.protocol==="http:" || location.protocol==="https:"){
+      if(navigator.serviceWorker) navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{ try{ reg.update(); }catch(e){} }).catch(()=>{});
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
